@@ -1,0 +1,1 @@
+- Agent board: an `fx-id` claim kind for a send effect's id (an entry in a machine's `fx-ids.json`, such as the Analog Rytm MKII's 1 to 63), which `npm run board -- check` and `pr:ready` now ask for like a filter type, since kits save it.

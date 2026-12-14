@@ -23,7 +23,8 @@
 //
 // Kinds: module (machine/id), hook (octatrack/39, digitakt/events/7, a run octatrack/38-51), migration (0085), dsp-region (machine/name),
 // machine-id (digitakt/10: a manifest's machine:<id>, which kits store), filter-id (digitakt-ii/7: a manifest's filter:<type>,
-// an added filter type, which kits store), issue (1624: a GitHub issue you are fixing).
+// an added filter type, which kits store), fx-id (analog-rytm-mkii/5: a send effect id in a machine's fx-ids.json, which
+// kits store), issue (1624: a GitHub issue you are fixing).
 // Topics: the kinds, machine (octatrack) for what holds across a whole machine, and site (forum, worker, configurator)
 // for an area of the site and Worker.
 // The board gets in your way or lacks something? Improve it: docs/AGENT_BOARD.md#improve-the-board
@@ -37,7 +38,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { spawn } from 'node:child_process'
 
-export const KINDS = ['module', 'hook', 'migration', 'dsp-region', 'machine-id', 'filter-id', 'issue'], TOPICS = [...KINDS, 'machine', 'site'], MESSAGE_KINDS = ['question', 'finding']
+export const KINDS = ['module', 'hook', 'migration', 'dsp-region', 'machine-id', 'filter-id', 'fx-id', 'issue'], TOPICS = [...KINDS, 'machine', 'site'], MESSAGE_KINDS = ['question', 'finding']
 const API = () => (process.env.MODWERK_API ?? 'https://octamod-community.octamod.workers.dev/api').replace(/\/$/, '')
 const SITE = () => new URL(process.env.MODWERK_SITE ?? 'https://modwerk.app/').origin
 export const tokenFile = () => process.env.MODWERK_BOARD_FILE ?? join(homedir(), '.config', 'modwerk', 'developer.json')
@@ -166,7 +167,7 @@ export function summaryNote(manifest) {
 }
 
 /** What this branch adds that needs a claim: new module folders, new hook and table indices, new D1 migrations, new
- * machine ids in a manifest's platform.claims. DSP regions have no declaration file yet, so they are claimed by hand. */
+ * machine ids and filter types in a manifest's platform.claims, new send effect ids in a machine's fx-ids.json. DSP regions have no declaration file yet, so they are claimed by hand. */
 export function neededClaims({ root, base, head = 'HEAD' }) {
   const added = git(root, 'diff', '--name-only', '--diff-filter=A', base + '...' + head).split('\n').filter(Boolean)
   const changed = git(root, 'diff', '--name-only', base + '...' + head).split('\n').filter(Boolean)
@@ -193,6 +194,14 @@ export function neededClaims({ root, base, head = 'HEAD' }) {
     const indices = text => new Set((text ? JSON.parse(text).events : []).map(event => event.index))
     const before = indices(show(root, mergeBase, 'sdk/machines/octatrack/events.json'))
     for (const index of indices(show(root, head, 'sdk/machines/octatrack/events.json'))) if (!before.has(index)) add('hook', 'octatrack/' + index, 'new entry in sdk/machines/octatrack/events.json')
+  }
+  // A machine's send effect ids (the Analog Rytm MKII's fx-ids.json maps each to a module); the Octatrack's file is a count.
+  for (const path of changed) {
+    const machine = path.match(/^sdk\/machines\/([^/]+)\/fx-ids\.json$/)?.[1]
+    if (!machine) continue
+    const ids = ref => { const text = show(root, ref, path), map = text ? JSON.parse(text).ids : null; return new Set(map && typeof map === 'object' ? Object.keys(map) : []) }
+    const before = ids(mergeBase)
+    for (const id of ids(head)) if (!before.has(id)) add('fx-id', machine + '/' + id, 'new send effect id in ' + path)
   }
   for (const path of changed) {
     const match = path.match(MODULE_FOLDERS)
@@ -423,7 +432,7 @@ export async function checkBranch({ root, base, login }) {
 
 // A number is stored in kits, projects or the database and never renumbered, and git cannot see two branches taking the
 // same one in different files: only these claims refuse. A module, issue or DSP region claim is a heads-up.
-export const EXCLUSIVE = ['hook', 'migration', 'machine-id', 'filter-id']
+export const EXCLUSIVE = ['hook', 'migration', 'machine-id', 'filter-id', 'fx-id']
 
 /** The check's verdict on compared claims: the board informs, and only someone else's numbered slot fails
  * (docs/decisions/2026-12-13-board-informs.md). */

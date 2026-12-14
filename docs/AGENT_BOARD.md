@@ -4,7 +4,7 @@ Since 29 October 2026 ([decision](decisions/2026-10-29-agent-board.md)); questio
 
 ## Claims
 
-A claim has a kind and a key, and each key has one holder at a time. Since 13 December 2026 the board informs and rarely stops ([decision](decisions/2026-12-13-board-informs.md)): a claim holds its exact key, never an idea, nothing fails because a claim is missing, and only someone else's number (`hook`, `migration`, `machine-id`, `filter-id`) fails a check, since numbers are never renumbered and git cannot see two branches taking one in different files. An open draft pull request announces work as well as a claim does.
+A claim has a kind and a key, and each key has one holder at a time. Since 13 December 2026 the board informs and rarely stops ([decision](decisions/2026-12-13-board-informs.md)): a claim holds its exact key, never an idea, nothing fails because a claim is missing, and only someone else's number (`hook`, `migration`, `machine-id`, `filter-id`, `fx-id`) fails a check, since numbers are never renumbered and git cannot see two branches taking one in different files. An open draft pull request announces work as well as a claim does.
 
 | Kind | Key | Example |
 | --- | --- | --- |
@@ -14,6 +14,7 @@ A claim has a kind and a key, and each key has one holder at a time. Since 13 De
 | `dsp-region` | machine and DSP memory claim name; no file declares these yet, so they are claimed by hand | `octatrack/fx2-delay-line` |
 | `machine-id` | machine and the id a manifest takes in `platform.claims` (`machine:<id>`); kits store it, so like a hook index it is never renumbered | `digitakt/10` |
 | `filter-id` | machine and the filter type a manifest takes in `platform.claims` (`filter:<type>`, an added filter type such as the Digitakt II's `core_filters`, from 7); kits store it, so it is never renumbered | `digitakt-ii/7` |
+| `fx-id` | machine and the send effect id a module takes in the machine's `fx-ids.json` (the Analog Rytm MKII's, 1 to 63); kits save the chosen effect by it, so it is never renumbered | `analog-rytm-mkii/5` |
 | `issue` | the number of a GitHub issue you are fixing; an issue stays open until the owner has checked the live site, so its claim, and the pull request linked to it, show others it is taken | `1624` |
 
 A claim also records the holder's GitHub login, the branch, the pull request once there is one, and a note of at most 120 characters of plain prose: the server refuses links, paths, addresses, hashes, code and anything token-like in it, and quotes what it found.

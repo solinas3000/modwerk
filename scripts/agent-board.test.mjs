@@ -17,6 +17,7 @@ function repository(files) {
   return { root, commit(entries) { write(entries); git('add', '.'); git('commit', '-qm', 'change') } }
 }
 const events = indices => JSON.stringify({ events: indices.map(index => ({ event: 'ev_' + index, index })) })
+const fxIds = ids => JSON.stringify({ schema: 1, ids: Object.fromEntries(ids.map(id => [id, 'fx-' + id])) })
 const claimRow = (kind, key, holder) => ({ id: crypto.randomUUID(), kind, key, holder, branch: 'work', pullRequest: null, expiresAt: '2026-11-12T00:00:00.000Z' })
 
 it.each([{ args: [] }, { args: ['--released'] }, { args: [''] }])('rejects a claims filter without a holder ($args)', ({ args }) => {
@@ -28,12 +29,13 @@ it.each([{ args: [] }, { args: ['--released'] }, { args: [''] }])('rejects a cla
 })
 
 describe('what a branch needs claimed', () => {
-  it('finds new module folders, hook and table indices, migrations, machine ids and filter types, and nothing that was already there', () => {
+  it('finds new module folders, hook and table indices, migrations, machine ids, filter types and send effect ids, and nothing that was already there', () => {
     const manifest = (...ids) => JSON.stringify({ platform: { kind: 'elemod', claims: ['ui:x', ...ids.map(id => typeof id === 'string' ? id : 'machine:' + id)] } })
     const { root, commit } = repository({
       'sdk/machines/octatrack/events.json': events([35, 36]), 'migrations/0083_old.sql': '', 'sdk/octatrack/modules/echo/README.md': '',
       'sdk/digitakt/core/interface.json': JSON.stringify({ events: [{ name: 'ev_a' }], tables: [] }),
       'sdk/digitakt/modules/poly/modwerk.module.json': manifest(6), 'sdk/analog-rytm-mkii/modules/chorus/README.md': '',
+      'sdk/machines/analog-rytm-mkii/fx-ids.json': fxIds([1, 2]), 'sdk/machines/digitone/fx-ids.json': JSON.stringify({ ids: 32 }),
     })
     commit({
       'sdk/machines/octatrack/events.json': events([35, 36, 37]), 'migrations/0084_new.sql': '', 'sdk/octatrack/modules/echo/LICENSE': '',
@@ -46,9 +48,11 @@ describe('what a branch needs claimed', () => {
       // A machine without a line in the board's code: the Digitakt II, whose submissions sit in modules/_submissions/<id> too.
       'sdk/digitakt-ii/modules/_submissions/mute-latch/modwerk.module.json': manifest(),
       'sdk/digitakt-ii/modules/vowel/modwerk.module.json': manifest('filter:7'),
+      // A send effect's id is an entry in its machine's fx-ids.json; a file that only counts ids, as the Octatrack's does, names none.
+      'sdk/machines/analog-rytm-mkii/fx-ids.json': fxIds([1, 2, 5]), 'sdk/machines/digitone/fx-ids.json': JSON.stringify({ ids: 64 }),
     })
     expect(board.neededClaims({ root, base: 'HEAD~1' }).map(item => item.kind + ' ' + item.key).sort()).toEqual([
-      'filter-id digitakt-ii/7',
+      'filter-id digitakt-ii/7', 'fx-id analog-rytm-mkii/5',
       'hook digitakt/events/1', 'hook digitakt/tables/0', 'hook octatrack/37', 'machine-id digitakt/10', 'machine-id digitakt/9', 'migration 0084',
       'module analog-rytm-mkii/temp-save', 'module digitakt-ii/mute-latch', 'module digitakt-ii/vowel', 'module digitakt/kick', 'module digitone/swarm', 'module octatrack/slicer', 'module octatrack/tape-echo',
     ])
@@ -116,7 +120,7 @@ describe('the board client', () => {
     expect(held('module', 'octatrack/drummap')).toMatchObject({ ok: true, lines: [expect.stringMatching(/^· module octatrack\/drummap .*also claimed by @bo.*carry on/)] })
     for (const kind of ['issue', 'dsp-region']) expect(held(kind, 'x').ok).toBe(true)
     for (const kind of board.EXCLUSIVE) expect(held(kind, 'octatrack/37')).toMatchObject({ ok: false, lines: [expect.stringMatching(/^✗ .*claimed by @bo.*next free number/)] })
-    expect(board.EXCLUSIVE).toEqual(['hook', 'migration', 'machine-id', 'filter-id'])
+    expect(board.EXCLUSIVE).toEqual(['hook', 'migration', 'machine-id', 'filter-id', 'fx-id'])
   })
   it('treats an undeployed or failing board as unavailable, and a refusal as an answer', async () => {
     await expect(board.listClaims({}, { fetch: answer(404, { error: 'API route not found.' }) })).rejects.toBeInstanceOf(board.BoardUnavailable)

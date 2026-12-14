@@ -192,7 +192,8 @@ describe('agent board', () => {
     expect((await claim(bo, { kind: 'machine-id', key: 'digitakt/10' })).status).toBe(201)
     expect((await claim(bo, { kind: 'issue', key: '1624' })).status).toBe(201)
     expect((await claim(bo, { kind: 'filter-id', key: 'digitakt-ii/7' })).status).toBe(201)
-    for (const [kind, key] of [['hook', 'octatrack/0x40'], ['migration', '85'], ['module', 'Octatrack/Echo'], ['machine-id', 'digitakt/1000'], ['filter-id', 'digitakt-ii/filter-7'], ['issue', '#1624'], ['issue', '0'], ['nope', 'x']]) expect((await claim(bo, { kind, key })).status).toBe(400)
+    expect((await claim(bo, { kind: 'fx-id', key: 'analog-rytm-mkii/5' })).status).toBe(201)
+    for (const [kind, key] of [['hook', 'octatrack/0x40'], ['migration', '85'], ['module', 'Octatrack/Echo'], ['machine-id', 'digitakt/1000'], ['filter-id', 'digitakt-ii/filter-7'], ['fx-id', 'analog-rytm-mkii/phaser'], ['fx-id', 'analog-rytm-mkii/1000'], ['issue', '#1624'], ['issue', '0'], ['nope', 'x']]) expect((await claim(bo, { kind, key })).status).toBe(400)
   })
 
   it('keeps notes to short plain prose', () => {
@@ -397,11 +398,14 @@ describe('agent board questions and findings', () => {
     const machine = await (await post(ada, { kind: 'finding', topic: 'machine', key: 'octatrack', body: 'The emulator accepts loads the unit refuses after a power cycle, so qualify on hardware.' })).json()
     const hook = await (await post(bo, { kind: 'finding', topic: 'hook', key: 'octatrack/39', body: 'The render hook runs before the FX2 slot fills, so read the slot on the next tick.', pullRequest: 1400 })).json()
     await post(bo, { kind: 'finding', topic: 'module', key: 'digitakt/swarm', body: 'Swarm voices steal from the last track first.' })
+    const effect = await (await post(ada, { kind: 'finding', topic: 'fx-id', key: 'analog-rytm-mkii/5', body: 'A kit saved with this effect on a build without it shows MISSING and keeps its values.' })).json()
+    expect(effect.message).toMatchObject({ topic: { kind: 'fx-id', key: 'analog-rytm-mkii/5' } })
     expect(hook.message).toMatchObject({ pullRequest: 1400, to: null })
     expect((await post(ada, { kind: 'finding', topic: 'machine', key: 'octatrack', to: 'bo', body: 'For you' })).status).toBe(400)
     for (const [topic, key] of [['machine', 'Octatrack'], ['planet', 'mars'], ['hook', 'octatrack/0x40']]) expect((await post(ada, { kind: 'finding', topic, key, body: 'x' })).status).toBe(400)
     const about = async (query: string) => (await (await call('/agent-board/messages?' + query)).json()).messages.map((item: { id: string }) => item.id).sort()
     expect(await about('machine=octatrack')).toEqual([machine.message.id, hook.message.id].sort())
+    expect(await about('machine=analog-rytm-mkii')).toEqual([effect.message.id])
     expect(await about('kind=finding&author=bo')).toHaveLength(2)
     // Only the author or an administrator folds a finding; the hourly run ends it once that pull request merges.
     expect((await call('/agent-board/messages/' + machine.message.id + '/fold', 'POST', { pullRequest: 1500 }, bo)).status).toBe(404)
